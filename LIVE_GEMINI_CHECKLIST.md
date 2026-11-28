@@ -28,7 +28,7 @@ Statuses reflect the checks performed on 2026-11-28. `PASS` may identify an isol
 - [NOT VERIFIED] Section regeneration — not retried after the live generation failure, to avoid repeated API calls.
 - [PASS] Conflict handling — isolated feature test confirmed unresolved conflicts block publishing until confirmed. The existing IKOI record has no live conflict to review.
 - [PASS] Preview — existing IKOI preview returned HTTP 200.
-- [PASS] Publishing — isolated feature test passed publish gating; IKOI's already-published public route returned HTTP 200.
+- [PASS] Publishing — the actual publish POST on the already-published IKOI record returned HTTP 200 with the success message, and its public URL returned HTTP 200. Existing sections and sources were retained; `published_at` was refreshed.
 
 ## D. Final demo readiness
 
