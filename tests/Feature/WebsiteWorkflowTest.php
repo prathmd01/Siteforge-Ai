@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Business;
+use App\Services\GeminiWebsiteBuilder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Support\Facades\Http;
@@ -104,6 +105,37 @@ class WebsiteWorkflowTest extends TestCase
         $this->post(route('business.confirm-conflicts', $business))->assertSessionHasNoErrors();
         $this->post(route('business.publish', $business))->assertSessionHasNoErrors();
         $this->get('/site/draft-studio')->assertOk()->assertSee('Draft Studio');
+    }
+
+    public function test_gemini_404_is_reported_as_model_or_generation_access_failure_without_response_body(): void
+    {
+        config(['services.gemini.key' => 'test-key', 'services.gemini.model' => 'restricted-model']);
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
+            'error' => ['code' => 404, 'message' => 'restricted model detail must not be echoed'],
+        ], 404)]);
+        $business = Business::create(['name' => 'Example Co', 'slug' => 'example-co']);
+
+        try {
+            app(GeminiWebsiteBuilder::class)->researchAndGenerate($business);
+            $this->fail('Expected the Gemini model-access error.');
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString('unavailable to this account (HTTP 404)', $exception->getMessage());
+            $this->assertStringNotContainsString('restricted model detail', $exception->getMessage());
+            $this->assertStringNotContainsString('test-key', $exception->getMessage());
+        }
+    }
+
+    public function test_generation_requires_an_explicit_model_in_configuration(): void
+    {
+        config(['services.gemini.key' => 'test-key', 'services.gemini.model' => null]);
+        $business = Business::create(['name' => 'Example Co', 'slug' => 'example-co']);
+
+        try {
+            app(GeminiWebsiteBuilder::class)->researchAndGenerate($business);
+            $this->fail('Expected explicit model configuration to be required.');
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString('Set GEMINI_MODEL in .env', $exception->getMessage());
+        }
     }
 
     private function simplePdf(string $text): string
